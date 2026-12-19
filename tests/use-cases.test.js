@@ -352,6 +352,10 @@ test('UC8: the artist metrics table includes sortable summary columns', async ()
   );
   assert.equal(alphaRow.cells[7].textContent, '66.67%');
   assert.equal(alphaRow.cells[8].textContent, '33.33%');
+  assert.equal(table.querySelector('thead tr:first-child th:nth-child(10)').style.display, 'none');
+  assert.equal(table.querySelector('thead tr:first-child th:nth-child(11)').style.display, 'none');
+  assert.equal(table.querySelector('thead tr:first-child th:nth-child(12)').style.display, 'none');
+  assert.equal(table.querySelector('thead tr:first-child th:nth-child(9)').style.display, '');
 });
 
 test('EC1: invalid NSFW values fall back safely', () => {

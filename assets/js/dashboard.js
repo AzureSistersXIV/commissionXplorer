@@ -444,10 +444,13 @@ function generateTable(stats, label) {
   ].forEach((header, idx) => {
     const th = document.createElement("th");
     th.textContent = header; // Set the header text
+    const contentType = CONTENT_TYPES[idx - 7];
+    if (contentType) th.classList.add(`content-column-${contentType.key}`);
     th.addEventListener("click", clickHeader); // Add a click event listener for sorting
     headerRow.appendChild(th);
 
     const tdSearch = document.createElement("td");
+    if (contentType) tdSearch.classList.add(`content-column-${contentType.key}`);
 
     if (idx !== 1 && idx !== 2) {
       // Create an input field for searching
@@ -514,12 +517,24 @@ function generateTable(stats, label) {
       cell.textContent = String(value);
       if (column === 1) cell.className = category.css;
       if (column === 2) cell.className = level.css;
-      if (column >= 7 && column <= 11) cell.className = `content-${CONTENT_TYPES[column - 7].key}`;
+      if (column >= 7 && column <= 11) {
+        const contentType = CONTENT_TYPES[column - 7];
+        cell.classList.add(`content-${contentType.key}`, `content-column-${contentType.key}`);
+      }
       row.appendChild(cell);
     });
     rows.appendChild(row);
   });
   body.appendChild(rows);
+
+  CONTENT_TYPES.forEach(({ key }) => {
+    if (stats.details.length > 0
+      && stats.details.every((record) => record.contentTypes[key] === 0)) {
+      table.querySelectorAll(`.content-column-${key}`).forEach((cell) => {
+        cell.style.display = "none";
+      });
+    }
+  });
 
   // Hide columns based on the initial filter value
   hideColumns(table.querySelector("select").value);
