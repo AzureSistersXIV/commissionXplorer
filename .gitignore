@@ -1,5 +1,4 @@
 .vscode/*
 /node_modules/
 
-/assets/js/config.dev.js
 /assets/js/config.js
