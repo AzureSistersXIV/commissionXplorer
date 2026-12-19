@@ -373,6 +373,34 @@ test('UC8: the artist metrics table includes sortable summary columns', async ()
   assert.equal(table.querySelector('thead tr:first-child th:nth-child(9)').style.display, '');
 });
 
+test('category filter SFW only matches the SFW category', async () => {
+  const stats = Array.from({ length: 5 }, (_, level) => {
+    const artist = `Artist ${level}`;
+    return {
+      artists: { count: 1, details: [artist] },
+      commissions: { count: 1, details: { [artist]: 1 } },
+      thumbnails: { count: 1, details: { [artist]: 1 } },
+      content_types: {
+        details: {
+          [artist]: { pictures: 100, videos: 0, documents: 0, sound: 0, other: 0 },
+        },
+      },
+    };
+  });
+  const { window } = loadDashboard({ stats });
+  await wait(30);
+
+  const table = window.document.querySelector('#artists');
+  const categoryFilter = table.querySelector('thead tr:nth-child(2) td:nth-child(2) select');
+  categoryFilter.value = 'SFW';
+  categoryFilter.dispatchEvent(new window.Event('change', { bubbles: true }));
+
+  assert.deepEqual(
+    Array.from(table.querySelectorAll('tbody tr:not([hidden]) td:nth-child(2)'), (cell) => cell.textContent),
+    ['SFW']
+  );
+});
+
 test('EC1: invalid NSFW values fall back safely', () => {
   const { window } = loadApp({ url: 'https://example.com/?isNsfw=banana' });
   assert.equal(window.parseNsfwParam(), false);

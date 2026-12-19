@@ -627,7 +627,7 @@ function selectValue(event) {
         colArray = []; // Initialize an empty array if it doesn't exist.
       }
 
-      if (!fieldValue.includes(searchValue) && searchValue !== "") {
+      if (fieldValue !== searchValue && searchValue !== "") {
         if (!colArray.includes(col)) colArray.push(col); // Add the column index to the hidden array if it doesn't match.
       } else {
         const index = colArray.indexOf(col);
