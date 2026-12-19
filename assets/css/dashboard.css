@@ -6,7 +6,6 @@
    ROOT VARIABLES
    ========================================================================== */
 :root {
-  --level--1-color: #777777;
   --level-0-color: #0b812e;
   --level-1-color: #9a8f00;
   --level-2-color: #d48b00;
@@ -306,9 +305,6 @@ table tbody tr.odd td {
 table tbody tr.even td {
   background-color: var(--ce-third-background-color);
 }
-
-table tbody tr td.level--1,
-.values .level--1 { color: var(--level--1-color); }
 
 table tbody tr td.level-0,
 .values .level-0 { color: var(--level-0-color); }

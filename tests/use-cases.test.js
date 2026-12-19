@@ -315,7 +315,6 @@ test('UC7: dashboard panels render overall stats and artist summaries', async ()
   await wait(30);
 
   assert.ok(window.document.getElementById('Total'));
-  assert.ok(window.document.getElementById('Unknown'));
   assert.ok(window.document.getElementById('Regular'));
   assert.ok(window.document.getElementById('Suggestive'));
   assert.ok(window.document.getElementById('Nude'));

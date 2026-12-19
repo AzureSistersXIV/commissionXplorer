@@ -2,7 +2,6 @@
 let totalCommissions = 0;
 let levelTotals = [];
 const LEVELS = [
-  { value: -1, label: "Unknown", css: "level--1" },
   { value: 0, label: "Regular", css: "level-0" },
   { value: 1, label: "Suggestive", css: "level-1" },
   { value: 2, label: "Nude", css: "level-2" },
@@ -160,22 +159,6 @@ function normalizeStats(stats, levels) {
             .reduce((sum, count) => sum + Number(count || 0), 0);
     });
 
-    const unknown = normalizedLevels.find((level) => level.value === -1);
-    if (levels && typeof levels === "object") {
-      const unknownArtists = Object.entries(levels)
-        .filter(([, level]) => Number(level) === -1)
-        .map(([artist]) => artist);
-      unknown.artists.details = [...new Set(unknownArtists)]
-        .sort((a, b) => String(a).localeCompare(String(b)));
-      unknown.artists.details.forEach((artist) => {
-        unknown.commissions.details[artist] = 0;
-        unknown.thumbnails.details[artist] = 0;
-      });
-      unknown.artists.count = unknown.artists.details.length;
-      unknown.commissions.count = 0;
-      unknown.thumbnails.count = 0;
-    }
-
     normalizedLevels.slice(1).forEach((level) => {
       level.artists.count = level.artists.details.length;
       level.commissions.count = level.artists.details
@@ -277,11 +260,11 @@ function normalizeStats(stats, levels) {
     if (validLevels) {
       level = Object.prototype.hasOwnProperty.call(levels, artist)
         ? Number(levels[artist])
-        : -1;
+        : 0;
     } else {
       level = sfwArtists.has(artist) ? 0 : 1;
     }
-    if (!Number.isInteger(level) || level < -1 || level > 4) level = -1;
+    if (!Number.isInteger(level) || level < 0 || level > 4) level = 0;
 
     const target = normalizedLevels[level];
     target.artists.details.push(artist);
