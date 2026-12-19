@@ -1,7 +1,13 @@
 // Global variable to store the total number of commissions.
-let API = "commissionXplorerAPI/";
 let totalCommissions = 0;
-let totalParts = [];
+let levelTotals = [];
+const LEVELS = [
+  { value: 0, label: "Regular", css: "level-0" },
+  { value: 1, label: "Suggestive", css: "level-1" },
+  { value: 2, label: "Nude", css: "level-2" },
+  { value: 3, label: "Sexual", css: "level-3" },
+  { value: 4, label: "Warning content", css: "level-4" },
+];
 let sortStates = {
   artists: { order: [], type: "desc" },
 };
@@ -13,7 +19,6 @@ let sortStates = {
 document.addEventListener("DOMContentLoaded", () => {
   createLoad();
   getStats();
-  preventContextualMenu();
 });
 
 function createLoad() {
@@ -39,8 +44,13 @@ function getStats() {
   document.querySelector(".spinner").classList.toggle("loading");
 
   // Fetch statistics data from the API
-  fetch(`https://naslku.synology.me/${API}/api/stats.php`)
-    .then((res) => res.json()) // Parse the response as JSON
+  const statsEndpoint = typeof apiUrl === "function"
+    ? apiUrl("stats.php")
+    : "https://naslku.synology.me/commissionXplorerAPI/api/stats.php";
+  fetch(statsEndpoint).then((res) => {
+      if (!res.ok) throw new Error(`Stats request failed (${res.status})`);
+      return res.json();
+    })
     .then((stats) => {
       if (stats.error) {
         const error = document.createElement("div");
@@ -55,17 +65,22 @@ function getStats() {
         return;
       }
 
-      // Store the count of SFW and NSFW commissions
-      totalParts = [stats.sfw.commissions.count, stats.nsfw.commissions.count];
+      const normalized = normalizeStats(stats, null);
+      if (!normalized) {
+        handleError(new Error("Malformed statistics response"));
+        return;
+      }
+      levelTotals = normalized.levelTotals;
+      totalCommissions = normalized.totalCommissions;
 
       // Generate the main dashboard panels
-      generatePanels(stats);
+      generatePanels(normalized);
 
       // Add a horizontal line for visual separation
       document.body.appendChild(document.createElement("hr"));
 
       // Generate the artists table
-      generateArtistsTable(stats);
+      generateArtistsTable(normalized);
     })
     .catch(handleError) // Handle any errors during the fetch process
     .finally(() => {
@@ -84,6 +99,15 @@ function getStats() {
 function handleError(error) {
   // Log the error message to the console
   console.error("Failed to check stats:", error.message);
+  if (document.getElementById("Error")) return;
+  const errorPanel = document.createElement("div");
+  errorPanel.className = "panel";
+  errorPanel.id = "Error";
+  const message = document.createElement("div");
+  message.className = "stat";
+  message.textContent = "Unable to load dashboard statistics";
+  errorPanel.appendChild(message);
+  document.body.appendChild(errorPanel);
 }
 
 /**
@@ -96,35 +120,210 @@ function handleError(error) {
  *   nsfw: { artists: { count: number }, commissions: { count: number }, thumbnails: { count: number } }
  * }
  */
+function normalizeStats(stats, levels) {
+  if (Array.isArray(stats)) {
+    const normalizedLevels = LEVELS.map(({ value, label, css }) => ({
+      value,
+      label,
+      css,
+      artists: { count: 0, details: [] },
+      commissions: { count: 0, details: {} },
+      thumbnails: { count: 0, details: {} },
+    }));
+
+    stats.forEach((entry, index) => {
+      const level = normalizedLevels.find((item) => item.value === index);
+      if (!level || !entry || typeof entry !== "object") return;
+
+      level.artists = entry.artists && typeof entry.artists === "object"
+        ? entry.artists
+        : { count: 0, details: [] };
+      level.commissions = entry.commissions && typeof entry.commissions === "object"
+        ? entry.commissions
+        : { count: 0, details: {} };
+      level.thumbnails = entry.thumbnails && typeof entry.thumbnails === "object"
+        ? entry.thumbnails
+        : { count: 0, details: {} };
+      level.artists.details = Array.isArray(level.artists.details)
+        ? [...level.artists.details]
+        : [];
+      level.artists.details.sort((a, b) => String(a).localeCompare(String(b)));
+      level.artists.count = level.artists.details.length;
+      level.commissions.count = Number.isFinite(level.commissions.count)
+        ? level.commissions.count
+        : Object.values(level.commissions.details || {})
+            .reduce((sum, count) => sum + Number(count || 0), 0);
+      level.thumbnails.count = Number.isFinite(level.thumbnails.count)
+        ? level.thumbnails.count
+        : Object.values(level.thumbnails.details || {})
+            .reduce((sum, count) => sum + Number(count || 0), 0);
+    });
+
+    const unknown = normalizedLevels.find((level) => level.value === -1);
+    if (levels && typeof levels === "object") {
+      const unknownArtists = Object.entries(levels)
+        .filter(([, level]) => Number(level) === -1)
+        .map(([artist]) => artist);
+      unknown.artists.details = [...new Set(unknownArtists)]
+        .sort((a, b) => String(a).localeCompare(String(b)));
+      unknown.artists.details.forEach((artist) => {
+        unknown.commissions.details[artist] = 0;
+        unknown.thumbnails.details[artist] = 0;
+      });
+      unknown.artists.count = unknown.artists.details.length;
+      unknown.commissions.count = 0;
+      unknown.thumbnails.count = 0;
+    }
+
+    normalizedLevels.slice(1).forEach((level) => {
+      level.artists.count = level.artists.details.length;
+      level.commissions.count = level.artists.details
+        .reduce((sum, artist) => sum + Number(level.commissions.details[artist] || 0), 0);
+      level.thumbnails.count = level.artists.details
+        .reduce((sum, artist) => sum + Number(level.thumbnails.details[artist] || 0), 0);
+    });
+
+    const levelTotals = normalizedLevels.map((level) => level.commissions.count);
+    return {
+      levels: normalizedLevels,
+      levelTotals,
+      totalCommissions: levelTotals.reduce((sum, count) => sum + count, 0),
+    };
+  }
+
+  if (stats?.levels && typeof stats.levels === "object") {
+    const entries = Array.isArray(stats.levels)
+      ? stats.levels
+      : Object.entries(stats.levels).map(([value, data]) => ({
+          value: Number(value),
+          ...data,
+        }));
+    if (entries.length > 0) {
+      const normalizedLevels = LEVELS.map(({ value, label, css }) => {
+        const entry = entries.find((item) => Number(item.value) === value);
+        return {
+          value,
+          label,
+          css,
+          artists: entry?.artists || { count: 0, details: [] },
+          commissions: entry?.commissions || { count: 0, details: {} },
+          thumbnails: entry?.thumbnails || { count: 0, details: {} },
+        };
+      });
+      normalizedLevels.forEach((level) => {
+        level.artists.details = Array.isArray(level.artists.details)
+          ? [...level.artists.details]
+          : Object.keys(level.artists.details || {});
+        level.artists.details.sort((a, b) => String(a).localeCompare(String(b)));
+        level.artists.count = Number.isFinite(level.artists.count)
+          ? level.artists.count
+          : level.artists.details.length;
+        level.commissions.count = Number.isFinite(level.commissions.count)
+          ? level.commissions.count
+          : Object.values(level.commissions.details || {}).reduce((sum, count) => sum + Number(count || 0), 0);
+        level.thumbnails.count = Number.isFinite(level.thumbnails.count)
+          ? level.thumbnails.count
+          : Object.values(level.thumbnails.details || {}).reduce((sum, count) => sum + Number(count || 0), 0);
+      });
+      const levelTotals = normalizedLevels.map((level) => level.commissions.count);
+      return {
+        levels: normalizedLevels,
+        levelTotals,
+        totalCommissions: levelTotals.reduce((sum, count) => sum + count, 0),
+      };
+    }
+  }
+
+  if (!stats?.sfw || !stats?.nsfw) return null;
+
+  const normalizedLevels = LEVELS.map(({ value, label, css }) => ({
+    value,
+    label,
+    css,
+    artists: { count: 0, details: [] },
+    commissions: { count: 0, details: {} },
+    thumbnails: { count: 0, details: {} },
+  }));
+
+  const sfwArtists = new Set(stats.sfw.artists?.details || []);
+  const nsfwArtists = new Set(stats.nsfw.artists?.details || []);
+  const allArtists = new Set([...sfwArtists, ...nsfwArtists]);
+
+  const commissionDetails = {};
+  [stats.sfw.commissions?.details, stats.nsfw.commissions?.details].forEach((details) => {
+    if (details && typeof details === "object") {
+      Object.entries(details).forEach(([artist, count]) => {
+        commissionDetails[artist] = (commissionDetails[artist] || 0) + Number(count || 0);
+      });
+    }
+  });
+  const thumbnailDetails = {};
+  [stats.sfw.thumbnails?.details, stats.nsfw.thumbnails?.details].forEach((details) => {
+    if (details && typeof details === "object") {
+      Object.entries(details).forEach(([artist, count]) => {
+        thumbnailDetails[artist] = (thumbnailDetails[artist] || 0) + Number(count || 0);
+      });
+    }
+  });
+
+  const validLevels = levels && typeof levels === "object"
+    && Object.values(levels).some((value) =>
+      LEVELS.slice(1).some((level) => level.value === Number(value))
+    );
+
+  allArtists.forEach((artist) => {
+    let level;
+    if (validLevels) {
+      level = Object.prototype.hasOwnProperty.call(levels, artist)
+        ? Number(levels[artist])
+        : -1;
+    } else {
+      level = sfwArtists.has(artist) ? 0 : 1;
+    }
+    if (!Number.isInteger(level) || level < -1 || level > 4) level = -1;
+
+    const target = normalizedLevels[level];
+    target.artists.details.push(artist);
+    const commissions = commissionDetails[artist] || 0;
+    const thumbnails = thumbnailDetails[artist] || 0;
+    target.commissions.details[artist] = commissions;
+    target.thumbnails.details[artist] = thumbnails;
+  });
+
+  normalizedLevels.forEach((level) => {
+    level.artists.details.sort((a, b) => a.localeCompare(b));
+    level.artists.count = level.artists.details.length;
+    level.commissions.count = Object.values(level.commissions.details)
+      .reduce((sum, count) => sum + count, 0);
+    level.thumbnails.count = Object.values(level.thumbnails.details)
+      .reduce((sum, count) => sum + count, 0);
+  });
+
+  const levelTotals = normalizedLevels.map((level) => level.commissions.count);
+  const totalCommissions = levelTotals.reduce((sum, count) => sum + count, 0);
+  return { levels: normalizedLevels, levelTotals, totalCommissions };
+}
+
 function generatePanels(stats) {
   // Generate the "Total" panel with combined statistics.
   generatePanel({
     id: "Total",
     sections: [
-      createToggleSection("Artistes", stats, "artists"), // Toggle section for artists.
-      createToggleSection("Commissions", stats, "commissions"), // Toggle section for commissions.
-      createImageRatioSection(stats), // Image ratio section.
+      createLevelToggleSection("Artistes", stats, "artists"),
+      createLevelToggleSection("Commissions", stats, "commissions"),
+      createLevelImageRatioSection(stats),
     ],
   });
 
-  // Generate the "SFW" panel with SFW-specific statistics.
-  generatePanel({
-    id: "SFW",
-    sections: [
-      createStatItem("Artistes", stats.sfw.artists.count), // SFW artist count.
-      createStatItem("Commissions", stats.sfw.commissions.count), // SFW commission count.
-      createImageSubsection(stats.sfw, "sfw"), // SFW image subsection.
-    ],
-  });
-
-  // Generate the "NSFW" panel with NSFW-specific statistics.
-  generatePanel({
-    id: "NSFW",
-    sections: [
-      createStatItem("Artistes", stats.nsfw.artists.count), // NSFW artist count.
-      createStatItem("Commissions", stats.nsfw.commissions.count), // NSFW commission count.
-      createImageSubsection(stats.nsfw, "nsfw"), // NSFW image subsection.
-    ],
+  stats.levels.forEach((level) => {
+    generatePanel({
+      id: level.label,
+      sections: [
+        createStatItem("Artistes", level.artists.count),
+        createStatItem("Commissions", level.commissions.count),
+        createImageSubsection(level, level.css),
+      ],
+    });
   });
 }
 
@@ -156,36 +355,21 @@ function generatePanel(config) {
 }
 
 function generateArtistsTable(stats) {
-  // Combine SFW and NSFW artist details into a single object
-  let artists = {
-    artists: {
-      details: stats.sfw.artists.details.concat(stats.nsfw.artists.details),
-    },
-    commissions: {
-      details: Object.entries(stats.sfw.commissions.details).concat(
-        Object.entries(stats.nsfw.commissions.details)
-      ),
-    },
-    thumbnails: {
-      details: Object.entries(stats.sfw.thumbnails.details).concat(
-        Object.entries(stats.nsfw.thumbnails.details)
-      ),
-    },
-  };
-
-  // Sort the details for consistent display
-  artists.artists.details.sort();
-  artists.commissions.details.sort();
-  artists.thumbnails.details.sort();
-
-  // Map SFW artists to a boolean array indicating their presence in SFW commissions
-  artists.sfw = artists.artists.details
-    .concat(stats.nsfw.artists.details)
-    .map((artist) => {
-      return artist in stats.sfw.commissions.details;
+  const artistRows = [];
+  stats.levels.forEach((level) => {
+    level.artists.details.forEach((artist) => {
+      artistRows.push({
+        artist,
+        level,
+        commissions: level.commissions.details[artist] || 0,
+        thumbnails: level.thumbnails.details[artist] || 0,
+      });
     });
-
-  // Generate the table for displaying artist statistics
+  });
+  artistRows.sort((a, b) => a.artist.localeCompare(b.artist));
+  const artists = {
+    details: artistRows,
+  };
   generateTable(artists, "artists");
 }
 
@@ -222,7 +406,7 @@ function generateTable(stats, label) {
   // Define the column headers and add them to the table
   [
     "Artist",
-    "? sfw",
+    "Level",
     "% Total",
     "% Type",
     "# Commissions",
@@ -249,9 +433,9 @@ function generateTable(stats, label) {
       inputSearch.addEventListener("input", searchColumn); // Add an input event listener for filtering
       tdSearch.appendChild(inputSearch);
     } else {
-      // Create a dropdown for filtering
+      // Create a level dropdown for filtering
       const selectSearch = document.createElement("select");
-      ["", "Yes", "No"].forEach((answer) => {
+      ["", ...LEVELS.map((level) => level.label)].forEach((answer) => {
         let option = document.createElement("option");
         option.textContent = answer;
         option.value = answer; // Set the option value
@@ -270,22 +454,15 @@ function generateTable(stats, label) {
 
   // Populate the table rows with artist data
   const rows = document.createDocumentFragment();
-  Object.entries(stats.artists.details).forEach(([idx, artist]) => {
-    const commissions = stats.commissions.details[idx][1]; // Get the number of commissions
-    const thumbnails = stats.thumbnails.details[idx][1]; // Get the number of thumbnails
-
-    const isSfw = stats.sfw[idx];
+  stats.details.forEach((record, idx) => {
+    const { artist, level, commissions, thumbnails } = record;
     const row = document.createElement("tr");
     row.className = idx % 2 === 0 ? "even" : "odd";
     const values = [
       artist,
-      isSfw ? "Yes" : "No",
+      level.label,
       `${calculatePercentage(commissions, totalCommissions)}%`,
-      `${
-        isSfw
-          ? calculatePercentage(commissions, totalParts[0])
-          : calculatePercentage(commissions, totalParts[1])
-      }%`,
+      `${calculatePercentage(commissions, levelTotals[level.value])}%`,
       commissions,
       thumbnails,
       `${calculatePercentage(thumbnails, commissions)}%`,
@@ -294,7 +471,7 @@ function generateTable(stats, label) {
     values.forEach((value, column) => {
       const cell = document.createElement("td");
       cell.textContent = String(value);
-      if (column === 1) cell.className = isSfw ? "sfw" : "nsfw";
+      if (column === 1) cell.className = level.css;
       row.appendChild(cell);
     });
     rows.appendChild(row);
@@ -598,19 +775,31 @@ function parseValue(content, isString) {
  * @param {string} type - The type of data ("artists" or "commissions").
  * @returns {HTMLElement} - The generated section element.
  */
-function createToggleSection(label, stats, type) {
-  const total = stats.sfw[type].count + stats.nsfw[type].count;
-  if (type === "commissions") totalCommissions = total;
-  const percentage = calculatePercentage(stats.sfw[type].count, total);
+function createLevelToggleSection(label, stats, type) {
+  const total = stats.levels.reduce((sum, level) => sum + level[type].count, 0);
+  const entries = stats.levels.map((level) => ({
+    label: `${level.label}: ${calculatePercentage(level[type].count, total)}%`,
+    css: level.css,
+  }));
 
-  return createStatSection(
+  const section = createStatSection(
     `checkbox-${label}`,
     `${label}: ${total}`,
     `ratio-${type.toLowerCase()}`,
-    percentage,
-    `sfw: ${percentage}%`,
-    `nsfw: ${100 - percentage}%`
+    0,
+    entries
   );
+  const chart = section.querySelector(".pie-chart");
+  let start = 0;
+  const stops = stats.levels.map((level) => {
+    const percentage = calculatePercentage(level[type].count, total);
+    const end = start + percentage;
+    const stop = `var(--level-${level.value}-color) ${start}% ${end}%`;
+    start = end;
+    return stop;
+  });
+  chart.style.background = `conic-gradient(${stops.join(", ")})`;
+  return section;
 }
 
 /**
@@ -630,8 +819,10 @@ function createImageSubsection(data, type) {
     `Pictures: ${images} - Others: ${others}`,
     `ratio-images-${type}`,
     percentage,
-    `pictures: ${percentage}%`,
-    `others: ${calculatePercentage(others, data.commissions.count)}%`
+    [
+      { label: `pictures: ${percentage}%`, css: "level-0" },
+      { label: `others: ${calculatePercentage(others, data.commissions.count)}%`, css: "level-4" },
+    ]
   );
 }
 
@@ -641,10 +832,9 @@ function createImageSubsection(data, type) {
  * @param {object} stats - The statistics object containing SFW and NSFW data.
  * @returns {HTMLElement} - The generated section element.
  */
-function createImageRatioSection(stats) {
-  const totalImages = stats.sfw.thumbnails.count + stats.nsfw.thumbnails.count;
-  const totalCommissions =
-    stats.sfw.commissions.count + stats.nsfw.commissions.count;
+function createLevelImageRatioSection(stats) {
+  const totalImages = stats.levels.reduce((sum, level) => sum + level.thumbnails.count, 0);
+  const totalCommissions = stats.levelTotals.reduce((sum, count) => sum + count, 0);
   const others = totalCommissions - totalImages;
   const percentage = calculatePercentage(totalImages, totalCommissions);
 
@@ -653,12 +843,14 @@ function createImageRatioSection(stats) {
     `Images: ${totalImages} - Others: ${others}`,
     "ratio-images",
     percentage,
-    `pictures: ${percentage}%`,
-    `others: ${Math.round((100 - percentage + Number.EPSILON) * 100) / 100}%`
+    [
+      { label: `pictures: ${percentage}%`, css: "level-0" },
+      { label: `others: ${Math.round((100 - percentage + Number.EPSILON) * 100) / 100}%`, css: "level-4" },
+    ]
   );
 }
 
-function createStatSection(inputId, labelText, chartId, percentage, sfwText, nsfwText) {
+function createStatSection(inputId, labelText, chartId, percentage, valuesText) {
   const input = document.createElement("input");
   input.type = "checkbox";
   input.id = inputId;
@@ -673,17 +865,18 @@ function createStatSection(inputId, labelText, chartId, percentage, sfwText, nsf
   chart.id = chartId;
   chart.style.setProperty("--ratio-var", `${percentage}%`);
 
-  const sfw = document.createElement("div");
-  sfw.className = "sfw";
-  sfw.textContent = sfwText;
-
-  const nsfw = document.createElement("div");
-  nsfw.className = "nsfw";
-  nsfw.textContent = nsfwText;
+  if (Array.isArray(valuesText) && valuesText.every((value) => typeof value === "object")) {
+    chart.style.setProperty("--level-count", valuesText.length);
+  }
 
   const values = document.createElement("div");
   values.className = "values";
-  values.append(sfw, nsfw);
+  (Array.isArray(valuesText) ? valuesText : []).forEach((value) => {
+    const item = document.createElement("div");
+    item.className = value.css;
+    item.textContent = value.label;
+    values.appendChild(item);
+  });
 
   const details = document.createElement("div");
   details.className = "stat-container";
@@ -733,13 +926,3 @@ function calculatePercentage(numerator, denominator) {
     : Math.round((numerator / denominator) * 10000) / 100; // Return 0 if denominator is 0, otherwise calculate percentage.
 }
 
-/**
- * Prevents the default browser context menu from appearing.
- * This disables right-click context menus on the entire document.
- */
-function preventContextualMenu() {
-  document.addEventListener("contextmenu", function (e) {
-    // Prevent the default context menu from showing
-    e.preventDefault();
-  });
-}

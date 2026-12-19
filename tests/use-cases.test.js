@@ -141,7 +141,10 @@ function loadDashboard({ url = 'https://example.com/dashboard.html', stats } = {
     json: async () => stats ?? defaultStats,
   });
 
-  const source = readFileSync(path.join(repoRoot, 'assets/js/dashboard.js'), 'utf8');
+  const source = [
+    readFileSync(path.join(repoRoot, 'assets/js/config.js'), 'utf8'),
+    readFileSync(path.join(repoRoot, 'assets/js/dashboard.js'), 'utf8'),
+  ].join('\n');
   window.eval(source);
   window.document.dispatchEvent(new window.Event('DOMContentLoaded', { bubbles: true }));
   window.document.addEventListener(
@@ -218,11 +221,8 @@ test('GIF previews use the expected WebP thumbnail path and retain the original 
   const image = preview.querySelector('img');
   const link = preview.querySelector('a');
 
-  assert.equal(
-    image.src,
-    'https://naslku.synology.me/commissionXplorerAPI/thumbs/Artist/faded.gif.webp'
-  );
-  assert.equal(link.href, 'https://naslku.synology.me/commissionXplorerAPI/commissions/Artist/faded.gif');
+  assert.match(image.src, /\/thumbs\/Artist\/faded\.gif\.webp$/);
+  assert.match(link.href, /\/commissions\/Artist\/faded\.gif$/);
 });
 
 test('text previews use the bundled text icon, whatever the file path', () => {
@@ -312,8 +312,12 @@ test('UC7: dashboard panels render overall stats and artist summaries', async ()
   await wait(30);
 
   assert.ok(window.document.getElementById('Total'));
-  assert.ok(window.document.getElementById('SFW'));
-  assert.ok(window.document.getElementById('NSFW'));
+  assert.ok(window.document.getElementById('Unknown'));
+  assert.ok(window.document.getElementById('Regular'));
+  assert.ok(window.document.getElementById('Suggestive'));
+  assert.ok(window.document.getElementById('Nude'));
+  assert.ok(window.document.getElementById('Sexual'));
+  assert.ok(window.document.getElementById('Warning content'));
 });
 
 test('UC8: the artist metrics table includes sortable summary columns', async () => {

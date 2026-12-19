@@ -6,8 +6,12 @@
    ROOT VARIABLES
    ========================================================================== */
 :root {
-  --sfw-color: #0b812e;
-  --nsfw-color: #a50505;
+  --level--1-color: #777777;
+  --level-0-color: #0b812e;
+  --level-1-color: #9a8f00;
+  --level-2-color: #d48b00;
+  --level-3-color: #b94a00;
+  --level-4-color: #a50505;
   --ce-primary-background-color: #0a1128; /* Main background / darkest shade */
   --ce-primary-font-color: #8fb8cc; /* Primary text color */
   --ce-secondary-background-color: #1a2f5c; /* Secondary elements / header */
@@ -135,8 +139,8 @@ hr {
   margin: 20px;
   transition: transform 0.3s ease;
   background: conic-gradient(
-    var(--sfw-color) 0% var(--ratio-var),
-    var(--nsfw-color) var(--ratio-var) 100%
+    var(--level-0-color) 0% var(--ratio-var),
+    var(--level-4-color) var(--ratio-var) 100%
   );
 }
 
@@ -303,13 +307,23 @@ table tbody tr.even td {
   background-color: var(--ce-third-background-color);
 }
 
-table tbody tr td.sfw {
-  color: var(--sfw-color);
-}
+table tbody tr td.level--1,
+.values .level--1 { color: var(--level--1-color); }
 
-table tbody tr td.nsfw {
-  color: var(--nsfw-color);
-}
+table tbody tr td.level-0,
+.values .level-0 { color: var(--level-0-color); }
+
+table tbody tr td.level-1,
+.values .level-1 { color: var(--level-1-color); }
+
+table tbody tr td.level-2,
+.values .level-2 { color: var(--level-2-color); }
+
+table tbody tr td.level-3,
+.values .level-3 { color: var(--level-3-color); }
+
+table tbody tr td.level-4,
+.values .level-4 { color: var(--level-4-color); }
 
 /* ==========================================================================
    SPINNER & LOADING STATES
