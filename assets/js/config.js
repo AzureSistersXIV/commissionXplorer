@@ -11,9 +11,9 @@
  * Must end with a slash.
  * @type {string}
  */
-const host = "http://localhost:8080/";
+const host = `https://naslku.synology.me/`;
 
-const service = "";
+const service = "commissionXplorerAPI/";
 
 /**
  * API folder, relative to {@link host}. Must end with a slash.
@@ -25,7 +25,7 @@ const API = "api/";
 /**
  * Builds the full URL of an API endpoint.
  * @param {string} endpoint - Endpoint file name, e.g. "artists.php".
- * @returns {string} e.g. "http://localhost:8080/api/artists.php"
+ * @returns {string} e.g. "http://localhost:8000/api/artists.php"
  */
 function apiUrl(endpoint) {
   return `${host}${service}${API}${endpoint}`;
