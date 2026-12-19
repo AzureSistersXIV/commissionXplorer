@@ -315,11 +315,9 @@ test('UC7: dashboard panels render overall stats and artist summaries', async ()
   await wait(30);
 
   assert.ok(window.document.getElementById('Total'));
-  assert.ok(window.document.getElementById('Regular'));
-  assert.ok(window.document.getElementById('Suggestive'));
-  assert.ok(window.document.getElementById('Nude'));
-  assert.ok(window.document.getElementById('Sexual'));
-  assert.ok(window.document.getElementById('Warning content'));
+  assert.ok(window.document.getElementById('SFW'));
+  assert.ok(window.document.getElementById('Light NSFW'));
+  assert.ok(window.document.getElementById('Very NSFW'));
 });
 
 test('UC8: the artist metrics table includes sortable summary columns', async () => {
@@ -428,9 +426,9 @@ test('[QA] dashboard sorting and filtering preserve correct row results', async 
   await wait(50);
 
   const table = window.document.querySelector('#artists');
-  table.querySelectorAll('thead tr:first-child th')[4].click();
+  table.querySelectorAll('thead tr:first-child th')[5].click();
   const commissionCounts = Array.from(table.querySelectorAll('tbody tr'), (row) =>
-    Number(row.cells[4].textContent)
+    Number(row.cells[5].textContent)
   );
   assert.deepEqual(commissionCounts, [2, 2, 3]);
 

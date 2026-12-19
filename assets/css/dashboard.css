@@ -321,6 +321,15 @@ table tbody tr td.level-3,
 table tbody tr td.level-4,
 .values .level-4 { color: var(--level-4-color); }
 
+table tbody tr td.category-sfw,
+.values .category-sfw { color: var(--level-0-color); }
+
+table tbody tr td.category-light-nsfw,
+.values .category-light-nsfw { color: var(--level-2-color); }
+
+table tbody tr td.category-very-nsfw,
+.values .category-very-nsfw { color: var(--level-4-color); }
+
 /* ==========================================================================
    SPINNER & LOADING STATES
    ========================================================================== */

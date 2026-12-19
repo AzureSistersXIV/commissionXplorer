@@ -8,6 +8,16 @@ const LEVELS = [
   { value: 3, label: "Sexual", css: "level-3" },
   { value: 4, label: "Warning content", css: "level-4" },
 ];
+const CATEGORIES = [
+  { label: "SFW", css: "category-sfw", levels: [0] },
+  { label: "Light NSFW", css: "category-light-nsfw", levels: [1, 2] },
+  { label: "Very NSFW", css: "category-very-nsfw", levels: [3, 4] },
+];
+
+function getCategory(levelValue) {
+  return CATEGORIES.find((category) => category.levels.includes(levelValue))
+    || CATEGORIES[0];
+}
 let sortStates = {
   artists: { order: [], type: "desc" },
 };
@@ -159,14 +169,6 @@ function normalizeStats(stats, levels) {
             .reduce((sum, count) => sum + Number(count || 0), 0);
     });
 
-    normalizedLevels.slice(1).forEach((level) => {
-      level.artists.count = level.artists.details.length;
-      level.commissions.count = level.artists.details
-        .reduce((sum, artist) => sum + Number(level.commissions.details[artist] || 0), 0);
-      level.thumbnails.count = level.artists.details
-        .reduce((sum, artist) => sum + Number(level.thumbnails.details[artist] || 0), 0);
-    });
-
     const levelTotals = normalizedLevels.map((level) => level.commissions.count);
     return {
       levels: normalizedLevels,
@@ -299,13 +301,20 @@ function generatePanels(stats) {
     ],
   });
 
-  stats.levels.forEach((level) => {
+  CATEGORIES.forEach((category) => {
+    const levels = stats.levels.filter((level) =>
+      category.levels.includes(level.value)
+    );
+    const artists = levels.reduce((sum, level) => sum + level.artists.count, 0);
+    const commissions = levels.reduce((sum, level) => sum + level.commissions.count, 0);
+    const thumbnails = levels.reduce((sum, level) => sum + level.thumbnails.count, 0);
+
     generatePanel({
-      id: level.label,
+      id: category.label,
       sections: [
-        createStatItem("Artistes", level.artists.count),
-        createStatItem("Commissions", level.commissions.count),
-        createImageSubsection(level, level.css),
+        createStatItem("Artistes", artists),
+        createStatItem("Commissions", commissions),
+        createCategoryImageSubsection(thumbnails, commissions, category),
       ],
     });
   });
@@ -345,6 +354,7 @@ function generateArtistsTable(stats) {
       artistRows.push({
         artist,
         level,
+        category: getCategory(level.value),
         commissions: level.commissions.details[artist] || 0,
         thumbnails: level.thumbnails.details[artist] || 0,
       });
@@ -390,6 +400,7 @@ function generateTable(stats, label) {
   // Define the column headers and add them to the table
   [
     "Artist",
+    "Category",
     "Level",
     "% Total",
     "% Type",
@@ -404,18 +415,28 @@ function generateTable(stats, label) {
 
     const tdSearch = document.createElement("td");
 
-    if (idx !== 1) {
+    if (idx !== 1 && idx !== 2) {
       // Create an input field for searching
       const inputSearch = document.createElement("input");
-      inputSearch.type = [0, 1].includes(idx) ? "text" : "number"; // Set the input type
-      if (![0, 1].includes(idx)) {
-        inputSearch.step = [3, 4].includes(idx) ? 1 : 0.01; // Set the step value for numeric inputs
+      inputSearch.type = [0, 1, 2].includes(idx) ? "text" : "number"; // Set the input type
+      if (![0, 1, 2].includes(idx)) {
+      inputSearch.step = [5, 6].includes(idx) ? 1 : 0.01; // Set the step value for numeric inputs
         inputSearch.min = 0; // Set the minimum value
       }
       inputSearch.placeholder = header; // Set the placeholder text
       inputSearch.className = "search"; // Assign a class for styling
       inputSearch.addEventListener("input", searchColumn); // Add an input event listener for filtering
       tdSearch.appendChild(inputSearch);
+    } else if (idx === 1) {
+      const selectSearch = document.createElement("select");
+      ["", ...CATEGORIES.map((category) => category.label)].forEach((answer) => {
+        const option = document.createElement("option");
+        option.textContent = answer;
+        option.value = answer;
+        selectSearch.appendChild(option);
+      });
+      selectSearch.addEventListener("change", selectValue);
+      tdSearch.appendChild(selectSearch);
     } else {
       // Create a level dropdown for filtering
       const selectSearch = document.createElement("select");
@@ -439,11 +460,12 @@ function generateTable(stats, label) {
   // Populate the table rows with artist data
   const rows = document.createDocumentFragment();
   stats.details.forEach((record, idx) => {
-    const { artist, level, commissions, thumbnails } = record;
+    const { artist, level, category, commissions, thumbnails } = record;
     const row = document.createElement("tr");
     row.className = idx % 2 === 0 ? "even" : "odd";
     const values = [
       artist,
+      category.label,
       level.label,
       `${calculatePercentage(commissions, totalCommissions)}%`,
       `${calculatePercentage(commissions, levelTotals[level.value])}%`,
@@ -455,7 +477,8 @@ function generateTable(stats, label) {
     values.forEach((value, column) => {
       const cell = document.createElement("td");
       cell.textContent = String(value);
-      if (column === 1) cell.className = level.css;
+      if (column === 1) cell.className = category.css;
+      if (column === 2) cell.className = level.css;
       row.appendChild(cell);
     });
     rows.appendChild(row);
@@ -482,7 +505,7 @@ function searchColumn(event) {
   td.closest("table")
     .querySelectorAll(`tbody tr`) // Select all rows in the table body.
     .forEach((row) => {
-      const fieldValue = [0, 2, 3, 6].includes(col)
+      const fieldValue = [0, 3, 4, 7].includes(col)
         ? row
             .querySelector(`td:nth-child(${col + 1})`) // Get the cell in the current column.
             .textContent.trim()
@@ -600,14 +623,14 @@ function hideColumns(searchValue) {
   if (searchValue !== "") {
     Array.from(
       document.querySelectorAll(
-        "table tr th:nth-child(3), table tr td:nth-child(3)"
+        "table tr th:nth-child(4), table tr td:nth-child(4)"
       )
     ).forEach((element) => {
       element.style = "display: none";
     });
     Array.from(
       document.querySelectorAll(
-        "table tr th:nth-child(4), table tr td:nth-child(4)"
+        "table tr th:nth-child(5), table tr td:nth-child(5)"
       )
     ).forEach((element) => {
       element.style = "";
@@ -615,14 +638,14 @@ function hideColumns(searchValue) {
   } else {
     Array.from(
       document.querySelectorAll(
-        "table tr th:nth-child(3), table tr td:nth-child(3)"
+        "table tr th:nth-child(4), table tr td:nth-child(4)"
       )
     ).forEach((element) => {
       element.style = "";
     });
     Array.from(
       document.querySelectorAll(
-        "table tr th:nth-child(4), table tr td:nth-child(4)"
+        "table tr th:nth-child(5), table tr td:nth-child(5)"
       )
     ).forEach((element) => {
       element.style = "display: none";
@@ -707,8 +730,8 @@ function sortTable(table) {
         const direction = sort.direction === "asc" ? 1 : -1;
         const aCell = a.cells[colIndex];
         const bCell = b.cells[colIndex];
-        const aValue = parseValue(aCell.textContent, [0, 1].includes(colIndex));
-        const bValue = parseValue(bCell.textContent, [0, 1].includes(colIndex));
+        const aValue = parseValue(aCell.textContent, [0, 1, 2].includes(colIndex));
+        const bValue = parseValue(bCell.textContent, [0, 1, 2].includes(colIndex));
 
         if (aValue !== bValue) {
           return aValue > bValue ? direction : -direction;
@@ -806,6 +829,22 @@ function createImageSubsection(data, type) {
     [
       { label: `pictures: ${percentage}%`, css: "level-0" },
       { label: `others: ${calculatePercentage(others, data.commissions.count)}%`, css: "level-4" },
+    ]
+  );
+}
+
+function createCategoryImageSubsection(images, commissions, category) {
+  const others = commissions - images;
+  const percentage = calculatePercentage(images, commissions);
+
+  return createStatSection(
+    `checkbox-images-${category.css}`,
+    `Pictures: ${images} - Others: ${others}`,
+    `ratio-images-${category.css}`,
+    percentage,
+    [
+      { label: `pictures: ${percentage}%`, css: "category-light-nsfw" },
+      { label: `others: ${calculatePercentage(others, commissions)}%`, css: "category-sfw" },
     ]
   );
 }
