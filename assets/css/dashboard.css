@@ -11,6 +11,11 @@
   --level-2-color: #d48b00;
   --level-3-color: #b94a00;
   --level-4-color: #a50505;
+  --content-pictures-color: #15803d;
+  --content-videos-color: #2563eb;
+  --content-documents-color: #7c3aed;
+  --content-sound-color: #d97706;
+  --content-other-color: #64748b;
   --ce-primary-background-color: #0a1128; /* Main background / darkest shade */
   --ce-primary-font-color: #8fb8cc; /* Primary text color */
   --ce-secondary-background-color: #1a2f5c; /* Secondary elements / header */
@@ -329,6 +334,21 @@ table tbody tr td.category-light-nsfw,
 
 table tbody tr td.category-very-nsfw,
 .values .category-very-nsfw { color: var(--level-4-color); }
+
+.values .content-pictures,
+table tbody tr td.content-pictures { color: var(--content-pictures-color); }
+
+.values .content-videos,
+table tbody tr td.content-videos { color: var(--content-videos-color); }
+
+.values .content-documents,
+table tbody tr td.content-documents { color: var(--content-documents-color); }
+
+.values .content-sound,
+table tbody tr td.content-sound { color: var(--content-sound-color); }
+
+.values .content-other,
+table tbody tr td.content-other { color: var(--content-other-color); }
 
 /* ==========================================================================
    SPINNER & LOADING STATES

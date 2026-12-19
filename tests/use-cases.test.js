@@ -128,11 +128,22 @@ function loadDashboard({ url = 'https://example.com/dashboard.html', stats } = {
       artists: { count: 2, details: ['Alpha', 'Beta'] },
       commissions: { count: 5, details: { Alpha: 3, Beta: 2 } },
       thumbnails: { count: 4, details: { Alpha: 2, Beta: 2 } },
+      content_types: {
+        details: {
+          Alpha: { pictures: 66.67, videos: 33.33, documents: 0, sound: 0, other: 0 },
+          Beta: { pictures: 100, videos: 0, documents: 0, sound: 0, other: 0 },
+        },
+      },
     },
     {
       artists: { count: 1, details: ['Gamma'] },
       commissions: { count: 2, details: { Gamma: 2 } },
       thumbnails: { count: 2, details: { Gamma: 2 } },
+      content_types: {
+        details: {
+          Gamma: { pictures: 50, videos: 50, documents: 0, sound: 0, other: 0 },
+        },
+      },
     },
     { artists: { count: 0, details: [] }, commissions: { count: 0, details: {} }, thumbnails: { count: 0, details: {} } },
     { artists: { count: 0, details: [] }, commissions: { count: 0, details: {} }, thumbnails: { count: 0, details: {} } },
@@ -318,6 +329,10 @@ test('UC7: dashboard panels render overall stats and artist summaries', async ()
   assert.ok(window.document.getElementById('SFW'));
   assert.ok(window.document.getElementById('Light NSFW'));
   assert.ok(window.document.getElementById('Very NSFW'));
+  assert.match(
+    Array.from(window.document.querySelectorAll('#Total .values'), (values) => values.textContent).join(' '),
+    /Videos:/
+  );
 });
 
 test('UC8: the artist metrics table includes sortable summary columns', async () => {
@@ -326,6 +341,17 @@ test('UC8: the artist metrics table includes sortable summary columns', async ()
 
   assert.ok(window.document.querySelector('.table'));
   assert.ok(window.document.querySelector('thead'));
+  const table = window.document.querySelector('#artists');
+  assert.deepEqual(
+    Array.from(table.querySelectorAll('thead tr:first-child th'), (header) => header.textContent),
+    ['Artist', 'Category', 'Level', '% Total', '% Type', '# Commissions', '# Pictures',
+      '% Pictures', '% Videos', '% Documents', '% Sound', '% Other', '% Pics / Coms']
+  );
+  const alphaRow = Array.from(table.querySelectorAll('tbody tr')).find((row) =>
+    row.cells[0].textContent === 'Alpha'
+  );
+  assert.equal(alphaRow.cells[7].textContent, '66.67%');
+  assert.equal(alphaRow.cells[8].textContent, '33.33%');
 });
 
 test('EC1: invalid NSFW values fall back safely', () => {

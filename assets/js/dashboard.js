@@ -13,6 +13,13 @@ const CATEGORIES = [
   { label: "Light NSFW", css: "category-light-nsfw", levels: [1, 2] },
   { label: "Very NSFW", css: "category-very-nsfw", levels: [3, 4] },
 ];
+const CONTENT_TYPES = [
+  { key: "pictures", label: "Pictures", color: "var(--content-pictures-color)" },
+  { key: "videos", label: "Videos", color: "var(--content-videos-color)" },
+  { key: "documents", label: "Documents", color: "var(--content-documents-color)" },
+  { key: "sound", label: "Sound", color: "var(--content-sound-color)" },
+  { key: "other", label: "Other", color: "var(--content-other-color)" },
+];
 
 function getCategory(levelValue) {
   return CATEGORIES.find((category) => category.levels.includes(levelValue))
@@ -139,6 +146,7 @@ function normalizeStats(stats, levels) {
       artists: { count: 0, details: [] },
       commissions: { count: 0, details: {} },
       thumbnails: { count: 0, details: {} },
+      content_types: { details: {} },
     }));
 
     stats.forEach((entry, index) => {
@@ -154,6 +162,9 @@ function normalizeStats(stats, levels) {
       level.thumbnails = entry.thumbnails && typeof entry.thumbnails === "object"
         ? entry.thumbnails
         : { count: 0, details: {} };
+      level.content_types = entry.content_types && typeof entry.content_types === "object"
+        ? entry.content_types
+        : { details: {} };
       level.artists.details = Array.isArray(level.artists.details)
         ? [...level.artists.details]
         : [];
@@ -194,6 +205,7 @@ function normalizeStats(stats, levels) {
           artists: entry?.artists || { count: 0, details: [] },
           commissions: entry?.commissions || { count: 0, details: {} },
           thumbnails: entry?.thumbnails || { count: 0, details: {} },
+          content_types: entry?.content_types || { details: {} },
         };
       });
       normalizedLevels.forEach((level) => {
@@ -229,6 +241,7 @@ function normalizeStats(stats, levels) {
     artists: { count: 0, details: [] },
     commissions: { count: 0, details: {} },
     thumbnails: { count: 0, details: {} },
+    content_types: { details: {} },
   }));
 
   const sfwArtists = new Set(stats.sfw.artists?.details || []);
@@ -274,6 +287,10 @@ function normalizeStats(stats, levels) {
     const thumbnails = thumbnailDetails[artist] || 0;
     target.commissions.details[artist] = commissions;
     target.thumbnails.details[artist] = thumbnails;
+    target.content_types.details[artist] =
+      stats.sfw.content_types?.details?.[artist]
+      || stats.nsfw.content_types?.details?.[artist]
+      || {};
   });
 
   normalizedLevels.forEach((level) => {
@@ -297,7 +314,7 @@ function generatePanels(stats) {
     sections: [
       createLevelToggleSection("Artistes", stats, "artists"),
       createLevelToggleSection("Commissions", stats, "commissions"),
-      createLevelImageRatioSection(stats),
+      createContentTypeSubsection(stats.levels, "total"),
     ],
   });
 
@@ -307,14 +324,12 @@ function generatePanels(stats) {
     );
     const artists = levels.reduce((sum, level) => sum + level.artists.count, 0);
     const commissions = levels.reduce((sum, level) => sum + level.commissions.count, 0);
-    const thumbnails = levels.reduce((sum, level) => sum + level.thumbnails.count, 0);
-
     generatePanel({
       id: category.label,
       sections: [
         createStatItem("Artistes", artists),
         createStatItem("Commissions", commissions),
-        createCategoryImageSubsection(thumbnails, commissions, category),
+        createContentTypeSubsection(levels, category.css),
       ],
     });
   });
@@ -357,6 +372,7 @@ function generateArtistsTable(stats) {
         category: getCategory(level.value),
         commissions: level.commissions.details[artist] || 0,
         thumbnails: level.thumbnails.details[artist] || 0,
+        contentTypes: getContentTypePercentages(level, artist),
       });
     });
   });
@@ -365,6 +381,23 @@ function generateArtistsTable(stats) {
     details: artistRows,
   };
   generateTable(artists, "artists");
+}
+
+function getContentTypePercentages(level, artist) {
+  const contentTypes = level.content_types?.details?.[artist] || {};
+  const commissions = Number(level.commissions.details[artist] || 0);
+  const thumbnails = Number(level.thumbnails.details[artist] || 0);
+  return Object.fromEntries(CONTENT_TYPES.map(({ key }) => {
+    const value = Number(contentTypes[key]);
+    return [
+      key,
+      Number.isFinite(value)
+        ? value
+        : key === "pictures" && commissions > 0
+          ? calculatePercentage(thumbnails, commissions)
+          : 0,
+    ];
+  }));
 }
 
 function generateTable(stats, label) {
@@ -406,6 +439,7 @@ function generateTable(stats, label) {
     "% Type",
     "# Commissions",
     "# Pictures",
+    ...CONTENT_TYPES.map(({ label: typeLabel }) => `% ${typeLabel}`),
     "% Pics / Coms",
   ].forEach((header, idx) => {
     const th = document.createElement("th");
@@ -420,7 +454,7 @@ function generateTable(stats, label) {
       const inputSearch = document.createElement("input");
       inputSearch.type = [0, 1, 2].includes(idx) ? "text" : "number"; // Set the input type
       if (![0, 1, 2].includes(idx)) {
-      inputSearch.step = [5, 6].includes(idx) ? 1 : 0.01; // Set the step value for numeric inputs
+      inputSearch.step = idx === 5 || idx === 6 ? 1 : 0.01; // Set the step value for numeric inputs
         inputSearch.min = 0; // Set the minimum value
       }
       inputSearch.placeholder = header; // Set the placeholder text
@@ -460,7 +494,7 @@ function generateTable(stats, label) {
   // Populate the table rows with artist data
   const rows = document.createDocumentFragment();
   stats.details.forEach((record, idx) => {
-    const { artist, level, category, commissions, thumbnails } = record;
+    const { artist, level, category, commissions, thumbnails, contentTypes } = record;
     const row = document.createElement("tr");
     row.className = idx % 2 === 0 ? "even" : "odd";
     const values = [
@@ -471,6 +505,7 @@ function generateTable(stats, label) {
       `${calculatePercentage(commissions, levelTotals[level.value])}%`,
       commissions,
       thumbnails,
+      ...CONTENT_TYPES.map(({ key }) => `${contentTypes[key]}%`),
       `${calculatePercentage(thumbnails, commissions)}%`,
     ];
 
@@ -479,6 +514,7 @@ function generateTable(stats, label) {
       cell.textContent = String(value);
       if (column === 1) cell.className = category.css;
       if (column === 2) cell.className = level.css;
+      if (column >= 7 && column <= 11) cell.className = `content-${CONTENT_TYPES[column - 7].key}`;
       row.appendChild(cell);
     });
     rows.appendChild(row);
@@ -871,6 +907,56 @@ function createLevelImageRatioSection(stats) {
       { label: `others: ${Math.round((100 - percentage + Number.EPSILON) * 100) / 100}%`, css: "level-4" },
     ]
   );
+}
+
+function aggregateContentTypes(levels) {
+  const totals = Object.fromEntries(CONTENT_TYPES.map(({ key }) => [key, 0]));
+  let totalCommissions = 0;
+
+  levels.forEach((level) => {
+    level.artists.details.forEach((artist) => {
+      const commissions = Number(level.commissions.details[artist] || 0);
+      const percentages = getContentTypePercentages(level, artist);
+      totalCommissions += commissions;
+      CONTENT_TYPES.forEach(({ key }) => {
+        totals[key] += commissions * percentages[key] / 100;
+      });
+    });
+  });
+
+  return {
+    totals,
+    percentages: Object.fromEntries(CONTENT_TYPES.map(({ key }) => [
+      key,
+      calculatePercentage(totals[key], totalCommissions),
+    ])),
+  };
+}
+
+function createContentTypeSubsection(levels, id) {
+  const { totals, percentages } = aggregateContentTypes(levels);
+  const entries = CONTENT_TYPES.map(({ key, label }) => ({
+    label: `${label}: ${percentages[key]}% (${Math.round(totals[key])})`,
+    css: `content-${key}`,
+  }));
+  const section = createStatSection(
+    `checkbox-content-types-${id}`,
+    "Content types",
+    `ratio-content-types-${id}`,
+    0,
+    entries
+  );
+
+  let start = 0;
+  const stops = CONTENT_TYPES.map(({ key }) => {
+    const end = start + percentages[key];
+    const stop = `var(--content-${key}-color) ${start}% ${end}%`;
+    start = end;
+    return stop;
+  });
+  section.querySelector(".pie-chart").style.background =
+    `conic-gradient(${stops.join(", ")})`;
+  return section;
 }
 
 function createStatSection(inputId, labelText, chartId, percentage, valuesText) {

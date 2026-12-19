@@ -11,9 +11,9 @@
  * Must end with a slash.
  * @type {string}
  */
-const host = `https://naslku.synology.me/`;
+const host = "http://localhost:8080/";
 
-const service = "commissionXplorerAPI/";
+const service = "";
 
 /**
  * API folder, relative to {@link host}. Must end with a slash.
