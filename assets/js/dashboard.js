@@ -2,6 +2,7 @@
 let totalCommissions = 0;
 let levelTotals = [];
 const LEVELS = [
+  { value: -1, label: "Unknown", css: "level--1" },
   { value: 0, label: "Regular", css: "level-0" },
   { value: 1, label: "Suggestive", css: "level-1" },
   { value: 2, label: "Nude", css: "level-2" },

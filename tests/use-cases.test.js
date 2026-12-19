@@ -123,18 +123,21 @@ function loadApp({
 
 function loadDashboard({ url = 'https://example.com/dashboard.html', stats } = {}) {
   const { window } = createDom(url);
-  const defaultStats = {
-    sfw: {
+  const defaultStats = [
+    {
       artists: { count: 2, details: ['Alpha', 'Beta'] },
       commissions: { count: 5, details: { Alpha: 3, Beta: 2 } },
       thumbnails: { count: 4, details: { Alpha: 2, Beta: 2 } },
     },
-    nsfw: {
+    {
       artists: { count: 1, details: ['Gamma'] },
       commissions: { count: 2, details: { Gamma: 2 } },
       thumbnails: { count: 2, details: { Gamma: 2 } },
     },
-  };
+    { artists: { count: 0, details: [] }, commissions: { count: 0, details: {} }, thumbnails: { count: 0, details: {} } },
+    { artists: { count: 0, details: [] }, commissions: { count: 0, details: {} }, thumbnails: { count: 0, details: {} } },
+    { artists: { count: 0, details: [] }, commissions: { count: 0, details: {} }, thumbnails: { count: 0, details: {} } },
+  ];
 
   window.fetch = async () => ({
     ok: true,
