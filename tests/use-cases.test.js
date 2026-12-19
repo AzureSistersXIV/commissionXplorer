@@ -173,6 +173,21 @@ async function wait(ms = 0) {
   await new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+test('API configuration selects the local or production host from the page hostname', () => {
+  const configSource = readFileSync(path.join(repoRoot, 'assets/js/config.js'), 'utf8');
+  const localWindow = createDom('http://localhost:5577/').window;
+  const productionWindow = createDom('https://commissionxplorer.example.com/').window;
+
+  localWindow.eval(configSource);
+  productionWindow.eval(configSource);
+
+  assert.equal(localWindow.apiUrl('stats.php'), 'http://localhost:8080/api/stats.php');
+  assert.equal(
+    productionWindow.apiUrl('stats.php'),
+    'https://naslku.synology.me/commissionXplorerAPI/api/stats.php'
+  );
+});
+
 test('UC1: the welcome page displays the artist catalog', async () => {
   const { window } = loadApp();
   await wait(50);
